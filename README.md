@@ -252,15 +252,15 @@ class ProjetosRouter(ContextRouter):
 
 ### 6.4. Sincronizar o `src/core/` com Projetos Derivados
 
-Quando você evolui qualquer utilitário dentro de `src/core/` ou `cli/` no `fasthtmx`, propague para os outros repositórios da organização com um comando:
+Quando você evolui qualquer utilitário dentro de `src/core/` ou `cli/` no `fasthtmx`, propague para os projetos derivados passando os caminhos na CLI ou configurando `FASTHTMX_SYNC_TARGETS` / `.fasthtmx-sync`:
 
 ```bash
-# Visualizar o que mudaria em todos os projetos irmãos (dry-run)
-uv run fasthtmx core sync --dry-run
+# Visualizar o que mudaria (dry-run)
+uv run fasthtmx core sync ../my-app --dry-run
 
-# Aplicar sincronização em todos os projetos irmãos ou em um caminho específico
+# Aplicar sincronização nos alvos configurados ou em um caminho específico
 uv run fasthtmx core sync
-uv run fasthtmx core sync ../gestao-torres
+uv run fasthtmx core sync ../my-app
 ```
 
 ---

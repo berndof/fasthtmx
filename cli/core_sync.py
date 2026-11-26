@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import filecmp
+import os
 import shutil
 from pathlib import Path
 from typing import Annotated
@@ -14,13 +15,30 @@ app = typer.Typer(
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_TARGETS = [
-    ROOT_DIR.parent / "gestao-torres",
-    ROOT_DIR.parent / "sccintranetfasthtmx",
-    ROOT_DIR.parent / "uploadscomercial",
-]
 
 IGNORE_NAMES = {"__pycache__", ".pytest_cache", ".ruff_cache", ".DS_Store"}
+
+
+def _load_configured_targets() -> list[Path]:
+    """Load target project paths from FASTHTMX_SYNC_TARGETS or .fasthtmx-sync."""
+    env_targets = os.getenv("FASTHTMX_SYNC_TARGETS", "").strip()
+    if env_targets:
+        raw_paths = [p.strip() for p in env_targets.split(",") if p.strip()]
+    else:
+        sync_file = ROOT_DIR / ".fasthtmx-sync"
+        if not sync_file.is_file():
+            return []
+        raw_paths = [
+            line.strip()
+            for line in sync_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+
+    resolved: list[Path] = []
+    for raw in raw_paths:
+        p = Path(raw).expanduser()
+        resolved.append((p if p.is_absolute() else ROOT_DIR / p).resolve())
+    return resolved
 
 
 def _should_ignore(path: Path) -> bool:
@@ -105,7 +123,7 @@ def sync_core(
     targets: Annotated[
         list[Path] | None,
         typer.Argument(
-            help="Caminhos dos projetos de destino. Se omitido, sincroniza gestao-torres, sccintranetfasthtmx e uploadscomercial."
+            help="Caminhos dos projetos de destino. Se omitido, lê FASTHTMX_SYNC_TARGETS ou .fasthtmx-sync."
         ),
     ] = None,
     dry_run: Annotated[
@@ -125,7 +143,13 @@ def sync_core(
         typer.secho(f"Erro: diretório fonte não encontrado: {src_core}", fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
-    resolved_targets = [t.resolve() for t in targets] if targets else DEFAULT_TARGETS
+    resolved_targets = [t.resolve() for t in targets] if targets else _load_configured_targets()
+    if not resolved_targets:
+        typer.secho(
+            "Erro: nenhum destino informado. Passe os caminhos na CLI ou configure FASTHTMX_SYNC_TARGETS / .fasthtmx-sync.",
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(code=1)
 
     for target in resolved_targets:
         if not target.exists():
